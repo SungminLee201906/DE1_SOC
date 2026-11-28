@@ -1,124 +1,71 @@
-module ALU_tb;
+`timescale 1ns/1ps
+module alu_tb;
 
-reg [15:0] sim_A;
-reg [15:0] sim_B;
-reg [1:0] sim_OP;
+logic  [15:0]  	sim_ain;
+logic  [15:0] 	sim_bin;
+logic  [1:0] 	sim_alu_op;
 
-wire [15:0] sim_OUT;
-wire sim_Z;
-reg err;
+logic [15:0] 	sim_out;
+logic [2:0]		sim_status;
 
-ALU DUT(sim_A,sim_B,sim_OP,sim_OUT,sim_Z);
-
-/*note foor this testbench:- 
-clock is not needed
-we will input values for A and B and perform all 4 operations to check if output is as expected.
-we will also test to see the validity of z output 
-*/
-
-initial begin
-err=1'b0; //initialize error to 0
-sim_A=16'b0000000000100010; //enter value 34 for A
-sim_B=16'b0000000000110100; //enter value 52 for B
-sim_OP=2'b00;
-//check if addition works
-
-#5;
+localparam logic [1:0] ADD = 2'b00 ;
+localparam logic [1:0] SUB = 2'b01;
+localparam logic [1:0] AND = 2'b10;
+localparam logic [1:0] MVN = 2'b11;
 
 
+ alu dut (
+    .ain    (sim_ain),
+    .bin    (sim_bin),
+    .alu_op (sim_alu_op),
+    .out    (sim_out),
+    .status (sim_status)
+  );
 
+int errors =0;
 
-$display("checking addition of value A and B");
-if(sim_OUT!=16'b0000000001010110) begin  //output should be 52+34=86
-	$display("**ERROR output is %b, expected is %b", sim_OUT,16'b0000000001010110);
-	err=1'b1;
-end
-//check for z output
-$display("checking for the output of Z");
-if(sim_Z!=1'b0)begin
-	$display("**ERROR output is %b, expected is %b", sim_Z, 1'b0);
-	err=1'b1;
-end
+task automatic check (
+	input logic [15:0] a,
+	input logic [15:0] b,
+	input logic [1:0]  alu_op,
+	input logic [15:0] out,        // expected result
 
+	input logic z,
+	input logic n,
+	input logic v,
 
-//check if subtraction works
+	input bit check_v =1
+);
+
+sim_ain = a;
+sim_bin = b;
+sim_alu_op = alu_op;
 
 #5;
-sim_OP=2'b01;
-#5;
 
-$display("checking subtraction of value A and B");
-if(sim_OUT!=16'b1111111111101110) begin //output should be 34-52=-18. Note that -18 will be in twos complement form.
-	$display("**ERROR output is %b, expected is %b",sim_OUT,16'b1111111111101110);
-	err=1'b1;
-end
-//check for z output
-$display("checking for the output of Z");
-if(sim_Z!=1'b0)begin
-	$display("**ERROR output is %b, expected is %b", sim_Z, 1'b0);
-	err=1'b1;
-end
-
-//check if AND works
-
-#5;
-sim_OP=2'b10;
-#5;
-
-$display("checking multiplication  of value A and B");
-if(sim_OUT!=16'b0000000000100000) begin //output should be 52-34=18
-	$display("**ERROR output is %b, expected is %b",sim_OUT,16'b0000000000100000);
-	err=1'b1;
-end
-//check for z output
-$display("checking for the output of Z");
-if(sim_Z!=1'b0)begin
-	$display("**ERROR output is %b, expected is %b", sim_Z, 1'b0);
-	err=1'b1;
-end
+ if (sim_out !== out || sim_status[2] !== z || sim_status[1] !== n ||
+        (check_v && sim_status[0] !==v)) begin
+			errors++;
+			$display("FAIL: a=%h b=%h op=%b -> out=%h ZNV=%b (expected out=%h ZNV=%b%b%b)",
+			         a, b, alu_op, sim_out, sim_status, out, z, n, v);
+		end
+endtask
 
 
-//check if ~B works 
-#5;
-sim_OP=2'b11;
-#5;
+  initial begin
+    //      a        b        op   out      Z  N  V
+    check(16'd5,   16'd3,   ADD, 16'd8,   0, 0, 0);   // 5 + 3
+    check(16'd3,   16'd3,   SUB, 16'd0,   1, 0, 0);   // 3 - 3 = 0 (Z)
+    check(16'd3,   16'd5,   SUB, 16'hFFFE,0, 1, 0);   // 3 - 5 = -2 (N)
+    check(16'h7FFF,16'd1,   ADD, 16'h8000,0, 1, 1);   // max + 1 overflows
+    check(16'h8000,16'd1,   SUB, 16'h7FFF,0, 0, 1);   // min - 1 overflows
+    check(16'hFFFF,16'hFFFF,ADD, 16'hFFFE,0, 1, 0);   // -1 + -1 = -2, no overflow
+    check(16'h00FF,16'h0F0F,AND, 16'h000F,0, 0, 0, 0);// AND (V not checked)
+    check(16'h1234,16'h00FF,MVN, 16'hFF00,0, 1, 0, 0);// MVN ignores a (V not checked)
 
-$display("checking inverse of value A and B");
-if(sim_OUT!=16'b1111111111001011) begin //output should be 52-34=18
-	$display("**ERROR output is %b, expected is %b",sim_OUT,16'b1111111111001011);
-	err=1'b1;
-end
-//check for z output
-$display("checking for the output of Z");
-if(sim_Z!=1'b0)begin
-	$display("**ERROR output is %b, expected is %b", sim_Z, 1'b0);
-	err=1'b1;
-end
-
-
-//check if z output is zero when out is zero
-
-#5;
-sim_A=16'b0;
-sim_B=16'b0;
-sim_OP=2'b00;
-#5;
-
-//check for z output
-$display("checking for the output of Z");
-if(sim_Z!=1'b1)begin
-	$display("**ERROR output is %b, expected is %b", sim_Z, 1'b1);
-	err=1'b1;
-end
-
-
-
-if(~err)begin
-	$display("All tests passed");
-	$stop;
-end
-
-end
+    if (errors == 0) $display("PASS: alu");
+    else             $display("FAIL: %0d check(s) failed", errors);
+    $finish;
+  end
 
 endmodule
-

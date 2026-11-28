@@ -1,96 +1,56 @@
-module ALU(Ain,Bin,ALUop,out,status);
-input [15:0] Ain, Bin;
-input [1:0] ALUop;
-output reg[15:0] out;
-output reg [2:0] status; //lab6 addition extending the status register to 3 bits
+module alu(
+	input logic  [15:0]  	ain,
+	input logic  [15:0] 	bin,
+	input logic  [1:0] 		alu_op,
+
+	output logic [15:0] 	out,
+	output logic [2:0]		status
+);
+
+logic [15:0] 	sum; 
+logic 			subtract;
+logic 			overflow;
 
 
-// lab 6 additions internal signals
-reg [15:0] sum; 
-reg subtract;
-reg overflow;
+//---------------------------------status register----------------------------- 
+//status[2] : zero output
+//status[1] : negative output out[15] = 1
+//status[0] : overflow
+//-----------------------------------------------------------------------------
 
-
-//status register update using combinational block
-//status[3] : zero
-//status[2] : negative
-//status[1] : overflow
-always_comb begin
-//status register update for zero
-	if(out==16'b0) 
-		status[2]=1'b1;
-	else 
-		status[2]=1'b0;
-//status register update for for negative value
-	if(out[15]==1'b1) 
-		status[1]=1'b1;
-	else 		
-		status[1]=1'b0;
-//status register update for overflow
-	
-	status[0]=overflow;
-end
-	
-
-
-
-
-// addition and subtraction with overlow detect from Dally 10.2
-AddSub #(16) AddSub(Ain,Bin,subtract,sum,overflow);
-
-
-//combinational block for ALU operation
+assign status = {(out == 16'b0), out[15], overflow};   // {Z, N, V}
 
 always_comb begin
-	case(ALUop) 	
-		2'b00: out=sum;
-		2'b01: out=sum;
-		2'b10: out= Ain & Bin;
-		default: out=~Bin;
+	case(alu_op) 	
+		2'b00: out = sum;
+		2'b01: out = sum;
+		2'b10: out = ain & bin;
+		default: out = ~bin;
 	endcase
 end
 
 
-//flag for subtraction
-always_comb begin
-	if (ALUop==2'b01) begin
-		subtract=1;
-	end else begin
-		subtract=0;
-	end
-end
+assign {overflow, sum} = add_sub(ain, bin, subtract);
+assign subtract = (alu_op == 2'b01) ? 1'b1 : 1'b0;
+
+
+
+// Add or subtract with signed-overflow detect
+// returns {ovf, s}:  sub = 0 → a + b,  sub = 1 → a - b
+  function automatic logic [16:0] add_sub (
+    input logic [15:0] a,
+    input logic [15:0] b,
+    input logic        sub
+  );
+    logic [15:0] b_in;
+    logic [14:0] s_low;
+    logic        s_sign, c1, c2;
+
+    b_in         = b ^ {16{sub}};                // invert b when subtracting
+    {c1, s_low}  = a[14:0] + b_in[14:0] + sub;   // lower 15 bits; c1 = carry into the sign bit
+    {c2, s_sign} = a[15] + b_in[15] + c1;        // sign bit; c2 = carry out
+    return {c1 ^ c2, s_sign, s_low};             // {ovf, s[15:0]}
+  endfunction
 
 
 endmodule
-
-
-//overflow detect for addition and subtraction from Dally 10.2
-module AddSub(a,b,sub,s,ovf);
-parameter n=8;
-input [n-1:0] a,b;
-input sub; // subtract if sub=1, otherwise add
-output[n-1:0] s;
-output ovf; //1 if overflow
-wire c1,c2 ; //carry out of last two bits
-wire ovf = c1^c2; //overflow if signs dont match
-
-// add non sign bits
-Adder1 #(n-1) ai(a[n-2:0],b[n-2:0]^{n-1{sub}},sub,c1,s[n-2:0]);
-// add sign bits
-Adder1 #(1) as(a[n-1],b[n-1]^sub,c1,c2,s[n-1]);
-
-endmodule
-
-//half adder module from Dally 10.2
-module Adder1(a,b,cin,cout,s);
-  parameter n=8;
-  input [n-1:0] a,b;
-  input cin;
-  output [n-1:0] s;
-  output cout;
-  wire [n-1:0] s;
-  wire cout;
-
-  assign {cout,s}= a+b+cin;
-endmodule
-

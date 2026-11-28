@@ -22,19 +22,49 @@ A 16-bit RISC CPU (Simple RISC Machine style) built from a datapath, a register 
 
 ## Instruction set
 
-| Instruction | opcode / op | What it does |
-|-------------|-------------|--------------|
-| `MOV Rn, #im8` | `110` / `10` | Rn = sign-extended 8-bit constant |
-| `MOV Rd, Rm{, sh}` | `110` / `00` | Rd = Rm, optionally shifted |
-| `ADD Rd, Rn, Rm{, sh}` | `101` / `00` | Rd = Rn + shifted Rm |
-| `CMP Rn, Rm{, sh}` | `101` / `01` | Rn − shifted Rm, only sets N / V / Z |
-| `AND Rd, Rn, Rm{, sh}` | `101` / `10` | Rd = Rn AND shifted Rm |
-| `MVN Rd, Rm{, sh}` | `101` / `11` | Rd = NOT shifted Rm |
-| `LDR Rd, [Rn{, #im5}]` | `011` / `00` | Rd = memory[Rn + im5] |
-| `STR Rd, [Rn{, #im5}]` | `100` / `00` | memory[Rn + im5] = Rd |
-| `HALT` | `111` / `xx` | Stop until reset |
+| Example | Meaning |
+|---------|---------|
+| `MOV R4, #7` | R4 = 7 |
+| `MOV R3, R5` | R3 = R5 |
+| `ADD R2, R0, R1` | R2 = R0 + R1 |
+| `CMP R0, R1` | Compare R0 with R1 (only sets the N / V / Z flags) |
+| `AND R2, R0, R1` | R2 = R0 AND R1 |
+| `MVN R2, R1` | R2 = NOT R1 |
+| `LDR R2, [R1, #1]` | R2 = memory[R1 + 1] |
+| `STR R2, [R1, #1]` | memory[R1 + 1] = R2 |
+| `HALT` | Stop until reset |
 
-Shift (`sh`): `00` none, `01` LSL #1, `10` LSR #1, `11` ASR #1 (keeps the sign bit).
+### Register names
+
+| Name | Means | Role |
+|------|-------|------|
+| `Rd` | Register **d**estination | Where the result goes (for STR: the value being stored) |
+| `Rn` | First register | First input, or the base address for LDR / STR |
+| `Rm` | Second register | Second input (can be shifted) |
+
+`Rd`, `Rn` and `Rm` stand for any of R0–R7 (3 bits each).
+
+### Immediates (numbers inside the instruction)
+
+| Name | Used by | Size | Range | Why that size |
+|------|---------|------|-------|---------------|
+| `#im8` | `MOV Rn, #im8` | 8 bits | −128 to +127 | Names 1 register: 16 − (3 + 2 + 3) = 8 bits left |
+| `#im5` | `LDR` / `STR` offset | 5 bits | −16 to +15 | Names 2 registers: 16 − (3 + 2 + 3 + 3) = 5 bits left |
+
+Both are **sign-extended** to 16 bits (`sximm8`, `sximm5`): the top bit is copied into the new bits so negative numbers stay negative.
+
+### Opcodes and shifts
+
+| Instruction | opcode / op |
+|-------------|-------------|
+| `MOV Rn, #im8` | `110` / `10` |
+| `MOV Rd, Rm` | `110` / `00` |
+| `ADD` / `CMP` / `AND` / `MVN` | `101` / `00` / `01` / `10` / `11` |
+| `LDR` | `011` / `00` |
+| `STR` | `100` / `00` |
+| `HALT` | `111` / `xx` |
+
+ALU and MOV-register instructions can shift `Rm` first (`sh`): `00` none, `01` LSL #1, `10` LSR #1, `11` ASR #1 (keeps the sign bit).
 
 ### Instruction encoding (16 bits)
 
