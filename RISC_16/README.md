@@ -12,7 +12,7 @@ A 16-bit RISC CPU (Simple RISC Machine style) built from a datapath, a register 
 | `controller.sv` | FSM that sequences every instruction (fetch, decode, execute) |
 | `decoder.sv` | Splits the 16-bit instruction into fields (opcode, registers, immediates, shift) |
 | `datapath.sv` | Registers A, B, C, the shifter, the ALU and the status flags |
-| `regfile.sv` | 8 registers R0–R7, 16 bits each |
+| `regs.sv` | 8 registers R0–R7, 16 bits each; 2 read ports, 1 write port |
 | `alu.sv` | ADD, SUB (for CMP), AND, NOT; computes N, V, Z |
 | `shifter.sv` | None, LSL #1, LSR #1, ASR #1 |
 | `ram.sv` | 512 × 16 memory, loaded from `data.txt` |

@@ -1,87 +1,58 @@
-module decoder(in, ALUop, sximm5, sximm8, shift, readnum, writenum, nsel, opcode, op);
+module decoder(
 
-//this module is simply for decoding the arm instruction
+input logic  [15:0] instr,		 //instruction in
+
+output logic [1:0] 	alu_op,     //To Alu
+output logic [15:0] sximm5,     //constant 5 bits
+output logic [15:0] sximm8,     //constant 8 bits
+output logic [1:0] 	shift,      //To shifter
+output logic [2:0] 	rf_raddr_a, //To reg_file read from register port A
+output logic [2:0] 	rf_raddr_b, //To reg_file read from register port B
+output logic [2:0] 	rf_waddr,   //To reg_file write to register
+output logic [2:0] 	opcode,     //To Controller
+output logic [1:0] 	op		    //To Controller
+);
+
+logic [2:0] rn;
+logic [2:0] rd;
+logic [2:0] rm;
+
+// opcodes
+localparam logic [2:0] OP_MOV = 3'b110;
+localparam logic [2:0] OP_LDR = 3'b011;
+localparam logic [2:0] OP_STR = 3'b100;
+
+// instruction type and operation
+assign opcode = instr[15:13];
+assign op     = instr[12:11];
+assign alu_op = instr[12:11];
+
+// register fields
+assign rn = instr[10:8];
+assign rd = instr[7:5];
+assign rm = instr[2:0];
+
+// sign-extended immediates: copy the top bit into the new upper bits
+assign sximm8 = {{8{instr[7]}},  instr[7:0]};
+assign sximm5 = {{11{instr[4]}}, instr[4:0]};
 
 
-input [2:0] nsel;
-input [15:0] in;
+logic is_mov_imm;
+logic is_ldr;
+logic is_str;
 
-output  [1:0] ALUop;
-output reg [15:0] sximm5;
-output reg [15:0] sximm8;
-output [1:0] shift;
-output reg[2:0] readnum;
-output reg[2:0] writenum;
-output [2:0] opcode;
-output [1:0] op;
+assign is_mov_imm = (opcode == OP_MOV) && (op == 2'b10);
+assign is_ldr     = (opcode == OP_LDR);
+assign is_str     = (opcode == OP_STR);
 
-wire [4:0]imm5;
-wire [7:0]imm8;
-wire [2:0] Rn;
-wire [2:0] Rd;
-wire [2:0] Rm;
+// shift
+assign shift = (is_ldr || is_str) ? 2'b00 : instr[4:3];
 
+// register-file addresses
+assign rf_raddr_a = rn;                       // first operand / base address
+assign rf_raddr_b = is_str     ? rd : rm;     // STR reads the value to store (Rd)
+assign rf_waddr   = is_mov_imm ? rn : rd;     // MOV #im8 writes Rn, all others write Rd
 
-//decode ALUop
-
-assign ALUop=in[12:11];
-
-
-
-//decode opcode
-
-assign opcode=in[15:13];
-
-//decode operand
-assign op=in [12:11];
-
-//decode Rn, Rd, Rm
-assign  Rn=in [10:8];
-
-assign  Rd=in [7:5];
-
-assign Rm = in [2:0];
-
-//decode shift
-assign shift = in [4:3];
-
-//for nsel
-always_comb begin
-	case(nsel) 
-		3'b001 : begin
-				readnum=Rn;
-				writenum=Rn;
-			end
-		3'b010: begin
-				readnum=Rd;
-				writenum=Rd;
-			end
-		default: begin
-				readnum=Rm;
-				writenum=Rm;
-			 end
-	endcase
-end
-
-//sign extend immediate 8 bits
-
-assign imm8=in[7:0];
-always_comb begin
-	if(imm8[7]==1'b1) 
-		sximm8={8'b11111111,imm8};
-	else 	
-		sximm8={8'b00000000,imm8};
-end
-
-//sign extend for immediate 5 bits
-
-assign imm5=in[4:0];
-always_comb  begin
-	if(imm5 [4]==1'b1)
-		sximm5={11'b11111111111,imm5};
-	else
-		sximm5={11'b0,imm5};
-end
 
 endmodule
 

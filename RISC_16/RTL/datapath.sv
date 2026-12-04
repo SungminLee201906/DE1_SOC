@@ -39,7 +39,7 @@ wire [15:0] val_b;
 
 
 //instantiate modules 
-regfile REGFILE(data_in,writenum,write,readnum,clk,data_out);
+regs u_regs(data_in,writenum,write,readnum,clk,data_out);   // TODO: update to new 2-read-port ports
 
 //for vsel
 always_comb begin
