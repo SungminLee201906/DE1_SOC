@@ -1,134 +1,193 @@
-//define all instructions
-`define Sw 4
-`define rst				4'b0000
-`define IF1				4'b0001 
-`define IF2 			4'b0010 
-`define S1 				4'b0011
-`define GetA 			4'b0100 
-`define GetB 			4'b0101
-`define Computations 	4'b0110
-`define WriteReg 		4'b0111// final state go back to wait
-`define updatepc		4'b1000
-`define LDR1			4'b1001
-`define LDR2			4'b1010
-`define STR1			4'b1011
-`define STR2			4'b1100
-`define HALT			4'b1101
-`define dec				4'b1110
+// RISC-16 controller: Moore FSM, outputs depend only on the current state
+module controller (
+    input  logic       clk,
+    input  logic       reset,        // async, active high
+    input  logic [2:0] opcode,       // from decoder
+    input  logic [1:0] op,           // from decoder
 
-`define MREAD 			2'b00
-`define MWRITE 			2'b01
-`define MNONE 			2'b10
+    // datapath
+    output logic       loada,
+    output logic       loadb,
+    output logic       asel,
+    output logic       bsel,
+    output logic       loadc,
+    output logic       loads,
+    output logic [1:0] vsel,
+    output logic       rf_write_en,
 
+    // fetch / memory
+    output logic       load_pc,
+    output logic       reset_pc,
+    output logic       addr_sel,     // 1 = PC, 0 = data_addr
+    output logic       load_ir,
+    output logic       load_addr,
+    output logic [1:0] mem_cmd
+);
 
-module controller(clk, reset, w, opcode, op, loada, loadb, loadc, nsel, write, asel, bsel, vsel, loads, reset_pc,load_pc,addr_sel, mem_cmd,load_ir,load_addr );
+// opcodes
+localparam logic [2:0] OP_ALU  = 3'b101;
+localparam logic [2:0] OP_MOV  = 3'b110;
+localparam logic [2:0] OP_LDR  = 3'b011;
+localparam logic [2:0] OP_STR  = 3'b100;
+localparam logic [2:0] OP_HALT = 3'b111;
 
-input clk, reset;
+// memory commands (same encoding as before)
+localparam logic [1:0] MREAD  = 2'b00;
+localparam logic [1:0] MWRITE = 2'b01;
+localparam logic [1:0] MNONE  = 2'b10;
 
-input [2:0] opcode;
-input [1:0] op;
-reg [23:0] next;
+// states
+typedef enum logic [3:0] {
+    RESET,
+    FETCH_READ,
+    FETCH_LOAD_IR,
+    INCREMENT_PC,
+    WRITE_IMMEDIATE,
+    READ_OPERANDS,
+    EXECUTE,
+    WRITE_REGISTER,
+    COMPUTE_ADDRESS,
+    SAVE_ADDRESS,
+    LOAD_READ,
+    LOAD_WRITEBACK,
+    STORE_DATA,
+    STORE_WRITE,
+    HALT
+} state_t;
 
-output loada, loadb, loadc, write, asel, bsel, loads, w, load_addr;
-output [1:0] vsel;
+state_t state, next_state;
 
-
-output reg [2:0] nsel;
-//lab 7 addiiton
-output reset_pc,load_pc,addr_sel,load_ir;
-output [1:0] mem_cmd;
-
-reg loada;
-reg loadb;
-reg loadc;
-
-reg write;
-reg asel;
-reg bsel;
-reg [1:0]vsel;
-reg loads;
-reg w;
-
-//lab7 additions
-reg reset_pc;
-reg load_pc;
-reg addr_sel;
-reg [1:0] mem_cmd;
-reg load_ir;
-reg load_addr;
-wire [`Sw-1:0] next_state_reset,present_state,next_state;
-
-vDFF #(`Sw) STATE(clk,next_state,present_state);
-
-//assign next_state_reset=reset? `rst : next_state; 
-
-assign {next_state, loada, loadb, loadc, nsel, write, asel, bsel, vsel, loads, w, reset_pc, load_pc, addr_sel, mem_cmd, load_ir, load_addr} = next; 
-   	       					
-
-always@(*) begin
-
-		casex({present_state,opcode, op,reset}) 
-		{4'bxxxx,3'bxxx,2'bxx,1'b1} : next = {`rst, 1'b0, 1'b0, 1'b0, 3'b000, 1'b0, 1'b0, 1'b0, 2'b00, 1'b0, 1'b1, 1'b1, 1'b1, 1'b0, `MNONE, 1'b0,1'b0};	
-		{`rst,3'bxxx, 2'bxx,1'b0} : next = {`IF1, 1'b0, 1'b0, 1'b0, 3'b000, 1'b0, 1'b0, 1'b0, 2'b00, 1'b0, 1'b1, 1'b0, 1'b0, 1'b1, `MREAD, 1'b0,1'b0}; // 		
-		{`IF1,3'bxxx,2'bxx,1'b0} : next = {`IF2, 1'b0, 1'b0, 1'b0, 3'b000, 1'b0, 1'b0, 1'b0, 2'b00, 1'b0, 1'b1, 1'b0, 1'b0, 1'b1, `MREAD,1'b1,1'b0};
-		{`IF2,3'bxxx,2'bxx,1'b0} : next =  {`updatepc, 1'b0, 1'b0, 1'b0, 3'b000, 1'b0, 1'b0, 1'b0, 2'b00, 1'b0, 1'b1, 1'b0, 1'b1, 1'b0, `MNONE, 1'b0,1'b0};
-		//{`updatepc,3'bxxx,2'bxx,1'b0} : next = {`dec, 1'b0,1'b0,1'b0,3'b000,1'b0,1'b0,1'b0,2'b00,1'b0,1'b0,1'b0,1'b0,`MNONE,1'b0,1'b0};
-		//for MOV Rn,#<im8> instruction
-		{`updatepc,3'b110, 2'b10,1'b0} : next = {`S1, 1'b0, 1'b0, 1'b0, 3'b001, 1'b1, 1'b0, 1'b0, 2'b01, 1'b0,1'b0,1'b0,1'b0,1'b0,`MNONE,1'b0,1'b0}; // for MOV instruction
-		{`S1,3'b110, 2'b10,1'b0} : next = {`IF1, 1'b0, 1'b0, 1'b0, 3'b000, 1'b0, 1'b0, 1'b0, 2'b00, 1'b0, 1'b1, 1'b0, 1'b0, 1'b1, `MREAD, 1'b0,1'b0}; // once written to register go back to wait state
-		
-		//for MOV Rd,Rm,{,<sh_op>}
-		{`updatepc,3'b110, 2'b00,1'b0} : next = {`GetB,1'b0, 1'b1, 1'b0, 3'b100, 1'b0, 1'b0, 1'b0, 2'b00, 1'b0,1'b0,1'b0,1'b0,1'b0,`MNONE,1'b0,1'b0};  // load register b
-		{`GetB,3'b110, 2'b00,1'b0} : next = {`Computations,1'b0, 1'b0, 1'b1, 3'b100, 1'b0, 1'b1, 1'b0, 2'b01, 1'b0,1'b0,1'b0,1'b0,1'b0,`MNONE,1'b0,1'b0};  // perform computations
-		{`Computations,3'b110, 2'b00,1'b0} : next = {`WriteReg,1'b0, 1'b0, 1'b0, 3'b010, 1'b1, 1'b0, 1'b0, 2'b00, 1'b0,1'b0,1'b0,1'b0,1'b0,`MNONE,1'b0,1'b0}; // write to register
-		
-		{`WriteReg,3'bxxx, 2'bxx,1'b0} : next = {`IF1, 1'b0, 1'b0, 1'b0, 3'b000, 1'b0, 1'b0, 1'b0, 2'b00, 1'b0, 1'b1, 1'b0, 1'b0, 1'b1, `MREAD, 1'b0,1'b0}; // go back to waiting state
-		
-		//for all ALU instruction 
-		{`updatepc,3'b10x,2'bx,1'b0} : next = {`GetA, 1'b1,1'b0,1'b0,3'b001,1'b0,1'b0,1'b0,2'b00,1'b0,1'b0,1'b0,1'b0,1'b0,`MNONE,1'b0,1'b0}; //GET A value
-		{`GetA,3'b10x,2'bx,1'b0} : next = {`GetB, 1'b0, 1'b1, 1'b0,3'b100,1'b0,1'b0,1'b0,2'b00,1'b0,1'b0,1'b0,1'b0,1'b0,`MNONE,1'b0,1'b0}; //GET B value
-
-		//ADD Rd,Rn,Rm{,<sh_op>}
-		{`GetB,3'b10x,2'b00,1'b0} : next = {`Computations,1'b0, 1'b0, 1'b1, 3'b010, 1'b0, 1'b0, 1'b0, 2'b01, 1'b0,1'b0,1'b0,1'b0,1'b0,`MNONE,1'b0,1'b0}; //perform computations
-		{`Computations,3'b10x,2'b00,1'b0} : next = {`WriteReg,1'b0,1'b0,1'b0,3'b010,1'b1,1'b0,1'b0,2'b00,1'b0,1'b0,1'b0,1'b0,1'b0,`MNONE,1'b0,1'b0};//write back to register Rd
-		
-		
-		//CMP Rn,Rm{,<sh_op>}
-		{`GetB,3'b10x,2'b01,1'b0} : next = {`Computations,1'b0, 1'b0, 1'b0, 3'b100, 1'b0, 1'b0, 1'b0, 2'b01, 1'b1,1'b0,1'b0,1'b0,1'b0,`MNONE,1'b0,1'b0}; //loads
-		{`Computations,3'b10x,2'b01,1'b0} : next = {`IF1, 1'b0, 1'b0, 1'b0, 3'b000, 1'b0, 1'b0, 1'b0, 2'b00, 1'b0, 1'b1, 1'b0, 1'b0, 1'b1, `MREAD, 1'b0,1'b0}; // go back to waiting state
-		
-		
-		//AND Rd,Rn,Rm{,<sh_op>}
-		{`GetB,3'b10x,2'b10,1'b0} : next = {`Computations,1'b0, 1'b0, 1'b1, 3'b010, 1'b0, 1'b0, 1'b0, 2'b01, 1'b0,1'b0,1'b0,1'b0,1'b0,`MNONE,1'b0,1'b0}; //perform computations	
-		{`Computations,3'b10x,2'b10,1'b0} : next = {`WriteReg,1'b0,1'b0,1'b0,3'b010,1'b1,1'b0,1'b0,2'b00,1'b0,1'b0,1'b0,1'b0,1'b0,`MNONE,1'b0,1'b0}; // write back to register Rd
-
-		//MVN Rd,Rm{,<sh_op>} Note: we dont need to loada
-		
-		{`GetB,3'b10x,2'b11,1'b0} : next = {`Computations,1'b0, 1'b0, 1'b1, 3'b010, 1'b0, 1'b0, 1'b0, 2'b01, 1'b0,1'b0,1'b0,1'b0,1'b0,`MNONE,1'b0,1'b0};
-		{`Computations,3'b10x,2'b11,1'b0} : next = {`WriteReg,1'b0,1'b0,1'b0,3'b010,1'b1,1'b0,1'b0,2'b00,1'b0,1'b0,1'b0,1'b0,1'b0,`MNONE,1'b0,1'b0};		
-
-
-		//LDR Rd,[Rn{,#<im5>}
-		{`updatepc,3'b011,2'b00,1'b0} : next = {`GetA, 1'b1,1'b0,1'b0,3'b001,1'b0,1'b0,1'b0,2'b00,1'b0,1'b0,1'b0,1'b0,1'b0,`MNONE,1'b0,1'b0}; //Get value stored in Rn
-		{`GetA, 3'b011,2'b00,1'b0} : next = {`Computations,1'b0, 1'b0, 1'b1, 3'b001, 1'b0, 1'b0, 1'b1, 2'b01, 1'b0,1'b0,1'b0,1'b0,1'b0,`MNONE,1'b0,1'b0}; //Add sximm5 to value in Rn
-		{`Computations,3'b011,2'b00,1'b0} : next = {`LDR1,1'b0, 1'b0, 1'b0, 3'b001, 1'b0, 1'b0, 1'b1, 2'b01, 1'b0,1'b0,1'b0,1'b0,1'b0,`MREAD,1'b0,1'b0}; //wait two clock cycle to read data from memory
-		{`LDR1 ,3'b011,2'b00,1'b0} : next = {`LDR2,1'b0, 1'b0, 1'b0, 3'b001, 1'b0, 1'b0, 1'b1, 2'b01, 1'b0,1'b0,1'b0,1'b0,1'b0,`MREAD,1'b0,1'b1};
-		{`LDR2, 3'b011,2'b00,1'b0} : next = {`WriteReg,1'b0,1'b0,1'b0,3'b010,1'b1,1'b0,1'b0,2'b11,1'b0,1'b0,1'b0,1'b0,1'b0,`MNONE,1'b0,1'b0}; // write to register Rd
-
-		//STR Rd,[Rn{,#<im5>}]
-		{`updatepc,3'b100,2'b00,1'b0} : next = {`GetA, 1'b1,1'b0,1'b0,3'b001,1'b0,1'b0,1'b0,2'b00,1'b0,1'b0,1'b0,1'b0,1'b0,`MNONE,1'b0,1'b0}; //get value stored in Rn
-		{`GetA, 3'b100,2'b00,1'b0} : next = {`Computations,1'b0, 1'b0, 1'b1, 3'b001, 1'b0, 1'b0, 1'b1, 2'b01, 1'b0,1'b0,1'b0,1'b0,1'b0,`MNONE,1'b0,1'b0}; //Add sximm5 to value in Rn and loadc 
-		{`Computations,3'b100,2'b00,1'b0} : next = {`STR1,1'b0, 1'b0, 1'b0, 3'b001, 1'b0, 1'b0, 1'b1, 2'b01, 1'b0,1'b0,1'b0,1'b0,1'b0,`MNONE,1'b0,1'b1}; //set load_addr=1
-		{`STR1,3'b100,2'b00,1'b0} : next = {`STR2,1'b0, 1'b1, 1'b1, 3'b010, 1'b0, 1'b0, 1'b1, 2'b01, 1'b0,1'b0,1'b0,1'b0,1'b0,`MWRITE,1'b0,1'b0}; //get b value and loadc
-		{`STR2,3'b100,2'b00,1'b0} : next = {`IF1, 1'b0, 1'b0, 1'b0, 3'b000, 1'b0, 1'b0, 1'b0, 2'b00, 1'b0, 1'b1, 1'b0, 1'b0, 1'b1, `MREAD, 1'b0,1'b0};
-		{`HALT,3'bxxx,2'bxx,1'b0} : next = {`HALT, 1'b0,1'b0,1'b0,3'b000,1'b0,1'b0,1'b0,2'b00,1'b0,1'b1,1'b0,1'b0,1'b0,`MNONE,1'b0,1'b0}; // stay halted until reset
-
-		//HALT instruction
-		{`updatepc,3'b111,2'bxx,1'b0} : next = {`HALT, 1'b0,1'b0,1'b0,3'b000,1'b0,1'b0,1'b0,2'b00,1'b0,1'b1,1'b0,1'b0,1'b0,`MNONE,1'b0,1'b0};
-
-				default: next = {`rst, 1'b0, 1'b0, 1'b0, 3'b000, 1'b0, 1'b0, 1'b0, 2'b00, 1'b0, 1'b1, 1'b1, 1'b1, 1'b0, `MNONE, 1'b0, 1'b0};
-
-	endcase
+always_ff @(posedge clk or posedge reset) begin
+	if (reset) 
+		state <= RESET;
+	else
+		state <= next_state;
 end
+
+
+always_comb begin
+    // defaults: everything off, stay in the same state
+    next_state  = state;
+    loada       = 0;
+    loadb       = 0;
+    asel        = 0;
+    bsel        = 0;
+    loadc       = 0;
+    loads       = 0;
+    vsel        = 2'b00;
+    rf_write_en = 0;
+    load_pc     = 0;
+    reset_pc    = 0;
+    addr_sel    = 0;
+    load_ir     = 0;
+    load_addr   = 0;
+    mem_cmd     = MNONE;
+
+case (state) 
+		RESET: begin
+			reset_pc = 1;
+			load_pc  = 1;
+			next_state = FETCH_READ;
+		end
+
+		FETCH_READ : begin
+			addr_sel = 1;
+            mem_cmd  = MREAD;
+			next_state = FETCH_LOAD_IR;
+		end
+
+    	FETCH_LOAD_IR : begin
+            addr_sel = 1;
+            mem_cmd  = MREAD;
+            load_ir  = 1;
+            next_state = INCREMENT_PC;
+        end
+
+    	INCREMENT_PC : begin
+            load_pc = 1;
+            if (opcode == OP_HALT)
+                next_state = HALT;
+            else if ((opcode == OP_MOV) && (op == 2'b10))
+                next_state = WRITE_IMMEDIATE;
+            else
+                next_state = READ_OPERANDS;
+        end
+            
+    	WRITE_IMMEDIATE : begin
+            vsel        = 2'b01;     // wdata = sximm8
+            rf_write_en = 1'b1;
+            next_state = FETCH_READ;
+        end
+
+        READ_OPERANDS : begin
+            loada = 1;
+            loadb = 1;
+            if ((opcode == OP_LDR) || (opcode == OP_STR))
+                next_state = COMPUTE_ADDRESS;
+            else
+                next_state = EXECUTE;
+        end
+
+        EXECUTE : begin
+            if ((opcode == OP_ALU) && (op == 2'b01)) begin   
+                loads      = 1;
+                next_state = FETCH_READ;
+            end else begin
+                loadc      = 1;
+                asel       = (opcode == OP_MOV);              
+                next_state = WRITE_REGISTER;
+            end
+        end
+
+        WRITE_REGISTER : begin
+            vsel        = 2'b00;     
+            rf_write_en = 1;
+            next_state  = FETCH_READ;
+        end
+
+    	COMPUTE_ADDRESS : begin
+            bsel  = 1;
+            loadc = 1;
+            next_state = SAVE_ADDRESS;
+        end
+
+    	SAVE_ADDRESS : begin
+            load_addr = 1;
+            next_state = (opcode == OP_LDR) ? LOAD_READ : STORE_DATA;
+        end
+
+        LOAD_READ : begin
+            mem_cmd    = MREAD;       
+            next_state = LOAD_WRITEBACK;
+        end
+
+        LOAD_WRITEBACK : begin
+            mem_cmd     = MREAD;      
+            vsel        = 2'b11;      
+            rf_write_en = 1;
+            next_state  = FETCH_READ;
+        end
+
+        STORE_DATA : begin
+            asel       = 1;           
+            loadc      = 1;
+            next_state = STORE_WRITE;
+        end
+
+        STORE_WRITE : begin
+            mem_cmd    = MWRITE;      
+            next_state = FETCH_READ;
+        end
+
+        HALT : begin
+            next_state = HALT;        
+        end
+
+        default : next_state = RESET;
+
+    endcase
+
+end
+
 
 endmodule
