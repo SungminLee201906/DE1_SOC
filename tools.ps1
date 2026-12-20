@@ -1,5 +1,7 @@
 # ---- DE1-SoC helpers: run from a project folder (e.g. C:\DE1_SOC\AXIS_cdc_bridge) ----
 $QUARTUS = "C:\intelFPGA_lite\18.1\quartus\bin64"
+$QUESTA  = "C:\intelFPGA_pro\24.3.1\questa_fse\win64"     # Questa Starter (UVM); replaces ModelSim 18.1
+if (($env:Path -split ';')[0] -ne $QUESTA) { $env:Path = "$QUESTA;$env:Path" }   # make vlog/vsim/vlib = Questa
 function _proj { (Get-Item .).Name }                       # default project name = folder name
 function _lib  { if (!(Test-Path logs\work)) { vlib logs/work | Out-Null } }
 
@@ -18,7 +20,7 @@ function qlint([string]$file) {
     vlog -work logs/work -sv $files | Tee-Object -FilePath logs\lint.log
 }
 
-# Run a testbench. Terminal by default; add -gui for ModelSim with waves.
+# Run a testbench. Terminal by default; add -gui for Questa with waves.
 function run_test([string]$tb = "axis_cdc_bridge_tb", [switch]$gui) {
     _lib
     vlog -work logs/work -sv (_src) "tb\$tb.sv"

@@ -22,7 +22,7 @@ module datapath (
 
     // from cpu / memory
     input  logic [15:0] m_data,        // data read from RAM (LDR)
-    input  logic [8:0]  pc,           // program counter
+    input  logic [7:0]  pc,           // program counter
 
     // outputs
     output logic [15:0] datapath_out, // register C
@@ -62,7 +62,7 @@ always_comb begin
 	case(vsel)
 	     2'b00: wdata = alu_out_q;               
          2'b01: wdata = sximm8;          
-         2'b10: wdata = {7'b0, pc};      
+         2'b10: wdata = {8'b0, pc};      
          2'b11: wdata = m_data;
 	endcase
 end

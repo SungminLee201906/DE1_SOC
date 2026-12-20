@@ -35,6 +35,15 @@ vsim.wlf
 modelsim.ini
 *.vcd
 
+# Questa qrun output
+qrun.log
+qrun.out/
+
+# C build output
+build/
+*.o
+*.exe
+
 # OS / editor
 Thumbs.db
 desktop.ini

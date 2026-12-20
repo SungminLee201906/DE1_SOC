@@ -1,0 +1,16 @@
+  CREATE_STREAM @0 {NAME:wseq T:Transactions SCOPE:uvm_test_top.env.wr_agt.sqr STREAM:799}
+  CREATE_STREAM @0 {NAME:rseq T:Transactions SCOPE:uvm_test_top.env.rd_agt.sqr STREAM:802}
+  CREATE_STREAM @0 {NAME:wseq T:Transactions SCOPE:uvm_test_top.env.wr_agt.sqr STREAM:799}
+  CREATE_STREAM @0 {NAME:rseq T:Transactions SCOPE:uvm_test_top.env.rd_agt.sqr STREAM:802}
+  CREATE_STREAM @0 {NAME:wseq T:Transactions SCOPE:uvm_test_top.env.wr_agt.sqr STREAM:799}
+  CREATE_STREAM @0 {NAME:rseq T:Transactions SCOPE:uvm_test_top.env.rd_agt.sqr STREAM:802}
+  CREATE_STREAM @0 {NAME:wseq T:Transactions SCOPE:uvm_test_top.env.wr_agt.sqr STREAM:797}
+  CREATE_STREAM @0 {NAME:rseq T:Transactions SCOPE:uvm_test_top.env.rd_agt.sqr STREAM:800}
+  CREATE_STREAM @0 {NAME:wseq T:Transactions SCOPE:uvm_test_top.env.wr_agt.sqr STREAM:797}
+  CREATE_STREAM @0 {NAME:rseq T:Transactions SCOPE:uvm_test_top.env.rd_agt.sqr STREAM:800}
+  CREATE_STREAM @0 {NAME:wseq T:Transactions SCOPE:uvm_test_top.env.wr_agt.sqr STREAM:797}
+  CREATE_STREAM @0 {NAME:rseq T:Transactions SCOPE:uvm_test_top.env.rd_agt.sqr STREAM:800}
+  CREATE_STREAM @0 {NAME:wseq T:Transactions SCOPE:uvm_test_top.env.wr_agt.sqr STREAM:797}
+  CREATE_STREAM @0 {NAME:rseq T:Transactions SCOPE:uvm_test_top.env.rd_agt.sqr STREAM:800}
+  CREATE_STREAM @0 {NAME:wseq T:Transactions SCOPE:uvm_test_top.env.wr_agt.sqr STREAM:797}
+  CREATE_STREAM @0 {NAME:rseq T:Transactions SCOPE:uvm_test_top.env.rd_agt.sqr STREAM:800}
