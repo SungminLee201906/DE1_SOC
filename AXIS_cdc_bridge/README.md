@@ -27,6 +27,7 @@ This project moves an AXI4-Stream data stream safely from one clock domain (`wr_
 - Soft reset must be set in both register blocks before it is cleared in either.
 
 
+<!--
 ## 3. Implementation
 
 ### 3a AXI - Stream
@@ -58,6 +59,8 @@ All modules use an asynchronous reset that is released synchronously. In each do
 
 
 `soft_reset` is a level, not a pulse, because both FIFO pointers must be in reset at the same time. Set it in both blocks, then clear it in both blocks. Disable both enables first; see Operational sequence for the exact order.
+
+-->
 
 ## 4. Registers
 
