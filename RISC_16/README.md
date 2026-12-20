@@ -90,27 +90,6 @@ The controller is a state machine. Every instruction goes through:
    - HALT: stay in **HALT** until reset.
 6. Back to **IF1** for the next instruction.
 
-## Fix log
-
-| Date | File | Fix | Why |
-|------|------|-----|-----|
-| 2026-11-26 | `cpu.sv` | Declared `PC` before use; declared `reset_pc`, `load_pc`, `addr_sel`, `load_addr`, `mem_cmd[1:0]` | Undeclared names became 1-bit implicit wires; `mem_cmd` was truncated so MREAD / MWRITE never matched |
-| 2026-11-26 | `cpu.sv` | `write_data = out`, `mdata = read_data` | Both were never driven: LDR loaded X, STR addresses were X |
-| 2026-11-26 | `controller.sv` | `addr_sel` declared once; `vsel` made 2 bits | Compile errors |
-| 2026-11-26 | `controller.sv` | Added a HALT row that stays in HALT | HALT fell into `default` and restarted the program |
-| 2026-11-26 | `controller.sv` | `default` row made 24 bits | It was 23 bits, which shifted every control signal by one |
-
-## Still to do
-
-- LDR timing (`load_addr` one state late; keep MREAD in LDR2)
-- STR needs an extra state (load B = Rd, then C = 0 + B, then MWRITE)
-- `vDFF`: use `<=` instead of `=`
-- `datapath.sv`: `{7'b0, pc}` instead of `{8'b0, pc}`
-- Remove `execute.sv`; finish `lab7_top.sv`
-- Branches (B, BEQ, BNE, BLT, BLE, BL, BX, BLX)
-- Memory-mapped I/O (switches, LEDs); clock from `CLOCK_50`
-- Possibly rewrite the controller in the enum + defaults style
-
 ## Lessons learned
 
 - **Declare before use.** In Verilog, an unknown name becomes a 1-bit implicit wire, so multi-bit signals silently lose bits.
